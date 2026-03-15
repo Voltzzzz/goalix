@@ -1,0 +1,97 @@
+@import "tailwindcss";
+@plugin "tailwindcss-animate";
+
+:root {
+  --background: #07111a;
+  --surface-1: #0b1623;
+  --surface-2: #101d2c;
+  --background-elevated: var(--surface-1);
+  --foreground: #f5f7fa;
+  --text-primary: #f5f7fa;
+  --text-secondary: #8ea0b5;
+  --muted-foreground: #8ea0b5;
+  --card: rgba(11, 22, 35, 0.9);
+  --popover: #0b1623;
+  --border: #1b2a3d;
+  --input: rgba(16, 29, 44, 0.85);
+  --accent: #19f28a;
+  --accent-strong: #12e07b;
+  --accent-live: #12e07b;
+  --accent-foreground: #06130c;
+  --brand-green: #19f28a;
+  --live-green: #12e07b;
+  --danger-red: #ff5c6c;
+  --warning-amber: #ffb84d;
+  --brand-primary: #19f28a;
+  --brand-secondary: #12e07b;
+  --ring: #19f28a;
+  --radius: 24px;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface-1: var(--surface-1);
+  --color-surface-2: var(--surface-2);
+  --color-background-elevated: var(--background-elevated);
+  --color-foreground: var(--foreground);
+  --color-border: var(--border);
+  --color-card: var(--card);
+  --color-popover: var(--popover);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --font-sans: var(--font-space-grotesk);
+  --font-display: var(--font-sora);
+  --font-mono: var(--font-jetbrains-mono);
+  --radius-sm: calc(var(--radius) - 12px);
+  --radius-md: calc(var(--radius) - 8px);
+  --radius-lg: var(--radius);
+}
+
+html {
+  color-scheme: dark;
+}
+
+* {
+  border-color: var(--border);
+}
+
+body {
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at top left, rgba(25, 242, 138, 0.08), transparent 18%),
+    linear-gradient(180deg, #07111a 0%, #07111a 54%, #08131f 100%);
+  color: var(--foreground);
+  font-family: var(--font-space-grotesk), sans-serif;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.008) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.008) 1px, transparent 1px);
+  background-size: 72px 72px;
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.28), transparent 82%);
+}
+
+@layer base {
+  body {
+    @apply antialiased selection:bg-[#19F28A]/25 selection:text-white;
+  }
+
+  a {
+    @apply transition-colors;
+  }
+}
+
+@layer utilities {
+  .surface-card {
+    @apply border backdrop-blur-xl;
+    border-color: var(--border);
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.025), rgba(255, 255, 255, 0.01)),
+      rgba(11, 22, 35, 0.88);
+  }
+}
