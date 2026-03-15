@@ -1,10 +1,13 @@
+"use client";
+
 import Link from "next/link";
 
+import { useLocale } from "@/components/providers/locale-provider";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { LivePill } from "@/features/football/components/live-pill";
 import type { Match } from "@/features/football/types/domain";
 import { formatKickoffTime } from "@/features/football/utils/dates";
 import { getMatchStatusLabel } from "@/features/football/utils/match-status";
-import { LivePill } from "@/features/football/components/live-pill";
 import { cn } from "@/lib/utils";
 
 function TeamCell({
@@ -39,8 +42,18 @@ function TeamCell({
 }
 
 export function MatchRowCompact({ match }: { match: Match }) {
+  const { labels } = useLocale();
   const homeScoreLabel = match.status === "NS" ? "-" : String(match.homeScore);
   const awayScoreLabel = match.status === "NS" ? "-" : String(match.awayScore);
+  const statusLabel =
+    match.status === "NS"
+      ? formatKickoffTime(match.startTime)
+      : getMatchStatusLabel(match, labels.matchStatus);
+  const phaseLabel = match.isLive
+    ? labels.nav.live
+    : match.status === "NS"
+      ? labels.matchStatus.kickoff
+      : getMatchStatusLabel(match, labels.matchStatus);
 
   return (
     <Link
@@ -59,14 +72,12 @@ export function MatchRowCompact({ match }: { match: Match }) {
           <LivePill minute={match.minute} />
         ) : (
           <div className="text-xs font-semibold uppercase tracking-[0.18em] text-white/38">
-            {match.status === "NS"
-              ? formatKickoffTime(match.startTime)
-              : getMatchStatusLabel(match)}
+            {statusLabel}
           </div>
         )}
 
         <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/24">
-          {match.status === "NS" ? "kickoff" : match.status}
+          {phaseLabel}
         </div>
       </div>
 

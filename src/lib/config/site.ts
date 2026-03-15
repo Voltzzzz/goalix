@@ -8,6 +8,7 @@ export const siteConfig = {
   navigation: [
     { label: "Início", href: "/" },
     { label: "Ao vivo", href: "/?view=live" },
+    { label: "Dashboard", href: "/dashboard" },
     { label: "Pesquisa", href: "/search" },
     { label: "Competições", href: "/search?q=liga" },
   ],

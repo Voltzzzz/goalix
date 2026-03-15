@@ -1,15 +1,16 @@
 "use client";
 
+import Link from "next/link";
 import { BarChart3, Clock3, Star } from "lucide-react";
 import { useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 
+import { useLocale } from "@/components/providers/locale-provider";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorState } from "@/components/shared/error-state";
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton";
 import { PageContainer } from "@/components/shared/page-container";
 import { TeamFormStrip } from "@/components/shared/team-form-strip";
-import { useHomeFeed } from "@/features/football/hooks/use-home-feed";
 import { CompetitionSidebar } from "@/features/football/components/competition-sidebar";
 import { HomeFeaturedSpotlight } from "@/features/football/components/home-featured-spotlight";
 import { LiveSpotlightSection } from "@/features/football/components/live-spotlight-section";
@@ -17,6 +18,7 @@ import { MatchGroup } from "@/features/football/components/match-group";
 import { MiniStandingsCard } from "@/features/football/components/mini-standings-card";
 import { ScoresToolbar } from "@/features/football/components/scores-toolbar";
 import { TopMatchesCard } from "@/features/football/components/top-matches-card";
+import { useHomeFeed } from "@/features/football/hooks/use-home-feed";
 import type { HomeFeedTab, Match } from "@/features/football/types/domain";
 import { useUiStore } from "@/store/ui-store";
 
@@ -43,20 +45,15 @@ function selectPrimaryMatch(
 }
 
 export function HomePageView({ renderDate }: { renderDate: string }) {
+  const { labels } = useLocale();
   const homeDate = renderDate.slice(0, 10);
   const searchParams = useSearchParams();
   const activeHomeTab = useUiStore((state) => state.activeHomeTab);
   const setActiveHomeTab = useUiStore((state) => state.setActiveHomeTab);
-  const selectedCompetitionIds = useUiStore(
-    (state) => state.selectedCompetitionIds,
-  );
-  const toggleCompetitionId = useUiStore(
-    (state) => state.toggleCompetitionId,
-  );
+  const selectedCompetitionIds = useUiStore((state) => state.selectedCompetitionIds);
+  const toggleCompetitionId = useUiStore((state) => state.toggleCompetitionId);
   const clearCompetitionIds = useUiStore((state) => state.clearCompetitionIds);
-  const favoriteCompetitionIds = useUiStore(
-    (state) => state.favoriteCompetitionIds,
-  );
+  const favoriteCompetitionIds = useUiStore((state) => state.favoriteCompetitionIds);
   const favoriteTeamIds = useUiStore((state) => state.favoriteTeamIds);
   const { data, isLoading, isError, refetch } = useHomeFeed(homeDate);
 
@@ -98,8 +95,8 @@ export function HomePageView({ renderDate }: { renderDate: string }) {
     return (
       <PageContainer className="pt-8">
         <EmptyState
-          title="Sem jogos disponíveis"
-          description="Não encontrámos partidas para a data selecionada nas competições configuradas."
+          title={labels.home.noMatchesTitle}
+          description={labels.home.noMatchesDescription}
         />
       </PageContainer>
     );
@@ -122,24 +119,18 @@ export function HomePageView({ renderDate }: { renderDate: string }) {
     configuredCompetitionIds.includes(match.competition.id),
   );
   const filteredMatches = selectedCompetitionIds.length
-    ? baseMatches.filter((match) =>
-        selectedCompetitionIds.includes(match.competition.id),
-      )
+    ? baseMatches.filter((match) => selectedCompetitionIds.includes(match.competition.id))
     : baseMatches;
   const baseGroupedMatches = configuredCompetitions
     .map((competition) => ({
       competition,
-      matches: baseMatches.filter(
-        (match) => match.competition.id === competition.id,
-      ),
+      matches: baseMatches.filter((match) => match.competition.id === competition.id),
     }))
     .filter((group) => group.matches.length > 0);
   const groupedMatches = configuredCompetitions
     .map((competition) => ({
       competition,
-      matches: filteredMatches.filter(
-        (match) => match.competition.id === competition.id,
-      ),
+      matches: filteredMatches.filter((match) => match.competition.id === competition.id),
     }))
     .filter((group) => group.matches.length > 0);
 
@@ -175,37 +166,48 @@ export function HomePageView({ renderDate }: { renderDate: string }) {
     ...home.tomorrowMatches.filter((match) => match.id !== heroMainMatch?.id),
   ]).slice(0, 4);
   const liveVisibleCount = filteredMatches.filter((match) => match.isLive).length;
-  const scheduledVisibleCount = filteredMatches.filter(
-    (match) => match.status === "NS",
-  ).length;
-  const completedVisibleCount = filteredMatches.filter(
-    (match) => match.status === "FT",
-  ).length;
+  const scheduledVisibleCount = filteredMatches.filter((match) => match.status === "NS").length;
+  const completedVisibleCount = filteredMatches.filter((match) => match.status === "FT").length;
 
   return (
-    <PageContainer className="space-y-6 pt-5 sm:space-y-7 sm:pt-6">
-      <HomeFeaturedSpotlight
-        mainMatch={heroMainMatch}
-        quickMatches={sidebarFeaturedMatches}
-        liveCount={home.liveMatches.length}
-        todayCount={home.todayMatches.length}
-        competitionsCount={configuredCompetitions.length}
-      />
+    <PageContainer className="space-y-6 pt-4 sm:space-y-7 sm:pt-5">
+      <section className="space-y-4">
+        <HomeFeaturedSpotlight
+          mainMatch={heroMainMatch}
+          quickMatches={sidebarFeaturedMatches}
+          liveCount={home.liveMatches.length}
+          todayCount={home.todayMatches.length}
+          competitionsCount={configuredCompetitions.length}
+        />
 
-      <ScoresToolbar
-        activeTab={activeHomeTab}
-        onTabChange={setActiveHomeTab}
-        competitions={configuredCompetitions}
-        selectedCompetitionIds={selectedCompetitionIds}
-        onToggleCompetition={toggleCompetitionId}
-        onClearCompetitions={clearCompetitionIds}
-        matchesCount={filteredMatches.length}
-        liveCount={home.liveMatches.length}
-        todayCount={home.todayMatches.length}
-        renderDate={renderDate}
-      />
+        <div className="rounded-[14px] border border-[rgba(0,230,77,0.18)] bg-[rgba(0,230,77,0.07)] px-4 py-4 shadow-[0_12px_22px_rgba(0,0,0,0.14)] sm:flex sm:items-center sm:justify-between sm:gap-4">
+          <div>
+            <h3 className="text-sm font-semibold text-white">{labels.home.ctaTitle}</h3>
+            <p className="mt-1 text-xs leading-6 text-white/50">{labels.home.ctaDescription}</p>
+          </div>
+          <Link
+            href="/competitions"
+            className="mt-3 inline-flex items-center justify-center rounded-[10px] bg-[var(--brand-green)] px-4 py-2 text-sm font-semibold text-black transition-colors hover:bg-[#12e07b] sm:mt-0"
+          >
+            {labels.home.exploreCompetitions} →
+          </Link>
+        </div>
 
-      <div className="grid gap-6 xl:grid-cols-[248px_minmax(0,1.78fr)_304px] 2xl:grid-cols-[262px_minmax(0,1.82fr)_316px]">
+        <ScoresToolbar
+          activeTab={activeHomeTab}
+          onTabChange={setActiveHomeTab}
+          competitions={configuredCompetitions}
+          selectedCompetitionIds={selectedCompetitionIds}
+          onToggleCompetition={toggleCompetitionId}
+          onClearCompetitions={clearCompetitionIds}
+          matchesCount={filteredMatches.length}
+          liveCount={home.liveMatches.length}
+          todayCount={home.todayMatches.length}
+          renderDate={renderDate}
+        />
+      </section>
+
+      <div className="grid gap-6 xl:grid-cols-[260px_minmax(0,1.78fr)_320px] 2xl:grid-cols-[272px_minmax(0,1.82fr)_328px]">
         <CompetitionSidebar
           items={competitionSidebarItems}
           selectedCompetitionIds={selectedCompetitionIds}
@@ -213,32 +215,51 @@ export function HomePageView({ renderDate }: { renderDate: string }) {
           onClearCompetitions={clearCompetitionIds}
         />
 
-        <section className="space-y-6">
+        <section className="space-y-5">
           <LiveSpotlightSection
             matches={spotlightMatches}
             title={
-              activeHomeTab === "live" ? "Ao vivo em destaque" : "Partidas em foco"
+              activeHomeTab === "live"
+                ? labels.home.spotlightLiveTitle
+                : labels.home.spotlightFocusTitle
             }
             description={
               activeHomeTab === "live"
-                ? "Jogos que estão a marcar o ritmo do momento, com score dominante e leitura imediata."
-                : "Um destaque intermédio para puxar a atenção antes do feed compacto por competição."
+                ? labels.home.spotlightLiveDescription
+                : labels.home.spotlightFocusDescription
             }
           />
 
-          <div className="flex flex-wrap items-end justify-between gap-3 border-b border-white/6 pb-4">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-white/34">
-                Feed principal
-              </p>
-              <h2 className="mt-2 font-display text-[1.45rem] font-semibold text-white">
-                Jogos por competição
-              </h2>
+          <div className="rounded-[18px] border border-white/7 bg-[#0e1117] px-5 py-5 shadow-[0_14px_28px_rgba(0,0,0,0.18)]">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+              <div>
+                <div className="inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/34">
+                  <BarChart3 className="size-3.5 text-[var(--brand-green)]" />
+                  {labels.home.feedLabel}
+                </div>
+                <h2 className="mt-2 font-display text-[1.45rem] font-semibold text-white sm:text-[1.7rem]">
+                  {labels.home.feedTitle}
+                </h2>
+                <p className="mt-2 max-w-2xl text-sm leading-6 text-white/46">
+                  {labels.home.feedDescription}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap gap-2 text-[11px] font-semibold uppercase tracking-[0.16em]">
+                <span className="rounded-full border border-white/8 bg-black/16 px-3 py-2 text-white/44">
+                  {groupedMatches.length} {labels.home.leagues}
+                </span>
+                <span className="rounded-full border border-emerald-400/18 bg-emerald-400/[0.08] px-3 py-2 text-[var(--brand-green)]">
+                  {liveVisibleCount} {labels.home.live}
+                </span>
+                <span className="rounded-full border border-white/8 bg-black/16 px-3 py-2 text-white/44">
+                  {scheduledVisibleCount} {labels.home.scheduled}
+                </span>
+                <span className="rounded-full border border-white/8 bg-black/16 px-3 py-2 text-white/44">
+                  {completedVisibleCount} {labels.home.finished}
+                </span>
+              </div>
             </div>
-            <p className="text-sm text-white/46">
-              {groupedMatches.length} ligas · {liveVisibleCount} live · {scheduledVisibleCount} agendados
-              · {completedVisibleCount} terminados
-            </p>
           </div>
 
           {filteredMatches.length ? (
@@ -255,13 +276,13 @@ export function HomePageView({ renderDate }: { renderDate: string }) {
             <EmptyState
               title={
                 activeHomeTab === "favorites"
-                  ? "Sem jogos favoritos"
-                  : "Sem jogos para este filtro"
+                  ? labels.home.empty.favoritesTitle
+                  : labels.home.empty.filterTitle
               }
               description={
                 activeHomeTab === "favorites"
-                  ? "Os favoritos usam equipas e ligas guardadas no estado global. Ajusta os filtros ou muda de vista."
-                  : "Tenta limpar as competições selecionadas ou trocar para Hoje/Amanhã."
+                  ? labels.home.empty.favoritesDescription
+                  : labels.home.empty.filterDescription
               }
             />
           )}
@@ -271,33 +292,33 @@ export function HomePageView({ renderDate }: { renderDate: string }) {
           <TopMatchesCard matches={sidebarFeaturedMatches} />
           <MiniStandingsCard table={home.standingsPreview} />
 
-          <div className="rounded-[24px] border border-white/6 bg-[#0B1623] p-5 shadow-[0_14px_28px_rgba(0,0,0,0.14)]">
+          <div className="rounded-[18px] border border-white/7 bg-[#0e1117] p-5 shadow-[0_14px_28px_rgba(0,0,0,0.18)]">
             <div className="flex items-end justify-between gap-3 border-b border-white/6 pb-4">
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/32">
-                  Forma
+                  {labels.home.featuredTeamsLabel}
                 </p>
                 <h3 className="mt-2 font-display text-[1.15rem] font-semibold text-white">
-                  Equipas em destaque
+                  {labels.home.featuredTeamsTitle}
                 </h3>
               </div>
-              <BarChart3 className="size-4 text-[var(--accent)]" />
+              <BarChart3 className="size-4 text-[var(--brand-green)]" />
             </div>
 
             <div className="mt-4 space-y-2">
               {home.standingsPreview?.rows.slice(0, 4).map((row) => (
                 <div
                   key={row.team.id}
-                  className="rounded-[16px] px-3 py-3 transition-colors hover:bg-white/[0.02]"
+                  className="rounded-[18px] border border-transparent px-3 py-3 transition-colors hover:border-white/8 hover:bg-white/[0.03]"
                 >
                   <div className="flex items-center justify-between gap-3">
                     <div>
                       <p className="text-sm font-semibold text-white">{row.team.shortName}</p>
                       <p className="mt-1 text-xs uppercase tracking-[0.16em] text-white/34">
-                        #{row.position} • {row.points} pts
+                        #{row.position} • {row.points} {labels.common.pointsShort}
                       </p>
                     </div>
-                    <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/34">
+                    <div className="rounded-full border border-white/8 bg-black/16 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-white/40">
                       {row.goalDifference > 0 ? `+${row.goalDifference}` : row.goalDifference}
                     </div>
                   </div>
@@ -315,27 +336,26 @@ export function HomePageView({ renderDate }: { renderDate: string }) {
             </div>
           </div>
 
-          <div className="rounded-[24px] border border-white/6 bg-[#0B1623] p-5 shadow-[0_14px_28px_rgba(0,0,0,0.14)]">
+          <div className="rounded-[18px] border border-white/7 bg-[#0e1117] p-5 shadow-[0_14px_28px_rgba(0,0,0,0.18)]">
             <div className="flex items-center gap-2">
               {activeHomeTab === "favorites" ? (
                 <Star className="size-4 text-[var(--accent)]" />
               ) : (
-                <Clock3 className="size-4 text-[var(--accent)]" />
+                <Clock3 className="size-4 text-[var(--brand-green)]" />
               )}
               <p className="text-sm font-semibold text-white">
-                {activeHomeTab === "favorites" ? "Pulse dos favoritos" : "Pulse do dia"}
+                {activeHomeTab === "favorites"
+                  ? labels.home.favoritesPulse
+                  : labels.home.dayPulse}
               </p>
             </div>
 
-            <p className="mt-4 text-sm leading-6 text-white/46">
-              O feed combina destaque visual no topo com densidade controlada abaixo, para ler
-              muitos jogos sem perder contexto competitivo.
-            </p>
+            <p className="mt-4 text-sm leading-6 text-white/50">{labels.home.pulseText}</p>
 
             <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-white/46">
-              <span>{home.liveMatches.length} live</span>
-              <span>{home.todayMatches.length} hoje</span>
-              <span>{filteredMatches.length} no feed</span>
+              <span>{home.liveMatches.length} {labels.home.live}</span>
+              <span>{home.todayMatches.length} {labels.date.today.toLowerCase()}</span>
+              <span>{filteredMatches.length} {labels.home.inFeed}</span>
             </div>
           </div>
         </aside>

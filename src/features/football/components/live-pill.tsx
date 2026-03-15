@@ -1,3 +1,6 @@
+"use client";
+
+import { useLocale } from "@/components/providers/locale-provider";
 import { cn } from "@/lib/utils";
 
 export function LivePill({
@@ -7,6 +10,9 @@ export function LivePill({
   minute?: number;
   className?: string;
 }) {
+  const { labels } = useLocale();
+  const liveLabel = labels.nav.live.toLowerCase();
+
   return (
     <span
       className={cn(
@@ -15,7 +21,7 @@ export function LivePill({
       )}
     >
       <span className="size-1.5 rounded-full bg-[var(--live-green)]" />
-      {minute ? `${minute}' live` : "Live"}
+      {minute ? `${minute}' ${liveLabel}` : labels.nav.live}
     </span>
   );
 }

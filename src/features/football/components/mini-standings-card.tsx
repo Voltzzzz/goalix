@@ -1,9 +1,14 @@
+"use client";
+
 import Link from "next/link";
 
+import { useLocale } from "@/components/providers/locale-provider";
 import { TeamFormStrip } from "@/components/shared/team-form-strip";
 import type { StandingsTable } from "@/features/football/types/domain";
 
 export function MiniStandingsCard({ table }: { table: StandingsTable | null }) {
+  const { labels } = useLocale();
+
   if (!table) {
     return null;
   }
@@ -13,14 +18,14 @@ export function MiniStandingsCard({ table }: { table: StandingsTable | null }) {
       <div className="flex items-end justify-between gap-3 border-b border-white/6 pb-4">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/32">
-            Mini classificação
+            {labels.home.miniStandings.label}
           </p>
           <h3 className="mt-2 font-display text-[1.15rem] font-semibold text-white">
             {table.competition.shortName}
           </h3>
         </div>
         <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/28">
-          Top 5
+          {labels.home.miniStandings.topFive}
         </span>
       </div>
 

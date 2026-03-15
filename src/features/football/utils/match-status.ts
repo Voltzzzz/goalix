@@ -5,6 +5,24 @@ import type {
 } from "@/features/football/types/domain";
 import { isToday, isTomorrow } from "@/features/football/utils/dates";
 
+interface MatchStatusCopy {
+  halfTime: string;
+  final: string;
+  scheduled: string;
+  postponed: string;
+  cancelled: string;
+  suspended: string;
+}
+
+const defaultStatusCopy: MatchStatusCopy = {
+  halfTime: "Intervalo",
+  final: "Final",
+  scheduled: "Agendado",
+  postponed: "Adiado",
+  cancelled: "Cancelado",
+  suspended: "Suspenso",
+};
+
 export function normalizeMatchStatus(status: string): MatchStatus {
   const normalized = status.toUpperCase();
 
@@ -46,29 +64,36 @@ export function extractMatchMinute(status: string) {
   return match ? Number(match[1]) : undefined;
 }
 
-export function getMatchStatusLabel(match: Pick<Match, "status" | "minute">) {
+export function getMatchStatusLabel(
+  match: Pick<Match, "status" | "minute">,
+  copy: MatchStatusCopy = defaultStatusCopy,
+) {
   if (match.status === "LIVE" && match.minute) {
     return `${match.minute}'`;
   }
 
   if (match.status === "HT") {
-    return "Intervalo";
+    return copy.halfTime;
   }
 
   if (match.status === "FT") {
-    return "Final";
+    return copy.final;
   }
 
   if (match.status === "NS") {
-    return "Agendado";
+    return copy.scheduled;
   }
 
   if (match.status === "POSTPONED") {
-    return "Adiado";
+    return copy.postponed;
   }
 
   if (match.status === "CANCELLED") {
-    return "Cancelado";
+    return copy.cancelled;
+  }
+
+  if (match.status === "SUSPENDED") {
+    return copy.suspended;
   }
 
   return match.status;
