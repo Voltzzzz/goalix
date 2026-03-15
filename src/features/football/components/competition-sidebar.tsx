@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 
 export function CompetitionSidebar({
   items,
-  selectedCompetitionCodes,
+  selectedCompetitionIds,
   onToggleCompetition,
   onClearCompetitions,
 }: {
@@ -17,8 +17,8 @@ export function CompetitionSidebar({
     totalMatches: number;
     liveMatches: number;
   }>;
-  selectedCompetitionCodes: string[];
-  onToggleCompetition: (competitionCode: string) => void;
+  selectedCompetitionIds: string[];
+  onToggleCompetition: (competitionId: string) => void;
   onClearCompetitions: () => void;
 }) {
   return (
@@ -50,13 +50,13 @@ export function CompetitionSidebar({
 
         <div className="space-y-1">
           {items.map((item) => {
-            const selected = selectedCompetitionCodes.includes(item.competition.code);
+            const selected = selectedCompetitionIds.includes(item.competition.id);
 
             return (
               <button
                 key={item.competition.id}
                 type="button"
-                onClick={() => onToggleCompetition(item.competition.code)}
+                onClick={() => onToggleCompetition(item.competition.id)}
                 className={cn(
                   "flex w-full items-center gap-3 rounded-[16px] px-3 py-3 text-left transition-all",
                   selected

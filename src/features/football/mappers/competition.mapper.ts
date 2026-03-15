@@ -1,3 +1,6 @@
+import {
+  getGoalixCompetitionPreset,
+} from "@/features/football/config/thesportsdb-competitions";
 import type {
   TheSportsDbEvent,
   TheSportsDbLeagueDetails,
@@ -44,20 +47,26 @@ function inferCountry(
 }
 
 function mapLeague(input: TheSportsDbLeagueDetails | TheSportsDbLeagueSummary) {
-  const code = input.idLeague;
+  const preset = getGoalixCompetitionPreset(input.idLeague);
+  const code = preset?.code ?? input.idLeague;
+  const name = preset?.name ?? input.strLeague;
+  const shortName = preset?.shortName ?? name;
+  const country =
+    preset?.country ??
+    ("strCountry" in input ? inferCountry(input) : "Internacional");
 
   return {
     id: input.idLeague,
     code,
-    slug: buildCompetitionSlug(input.strLeague, code),
-    name: input.strLeague,
-    shortName: input.strLeague,
-    country: "strCountry" in input ? inferCountry(input) : "Internacional",
+    slug: buildCompetitionSlug(name, input.idLeague),
+    name,
+    shortName,
+    country,
     emblemUrl: "strBadge" in input ? input.strBadge ?? undefined : undefined,
     type:
       "idCup" in input
-        ? inferCompetitionType(input.strLeague, input.idCup)
-        : inferCompetitionType(input.strLeague),
+        ? inferCompetitionType(name, input.idCup)
+        : inferCompetitionType(name),
     seasonLabel:
       "strCurrentSeason" in input ? formatSeasonLabel(input.strCurrentSeason) : "2025/26",
     currentRound: undefined,
@@ -71,15 +80,18 @@ export function mapApiCompetitionToDomain(
 }
 
 export function mapEventCompetitionToDomain(input: TheSportsDbEvent) {
+  const preset = getGoalixCompetitionPreset(input.idLeague);
+  const name = preset?.name ?? input.strLeague;
+
   return {
     id: input.idLeague,
-    code: input.idLeague,
-    slug: buildCompetitionSlug(input.strLeague, input.idLeague),
-    name: input.strLeague,
-    shortName: input.strLeague,
-    country: inferCountry(input),
+    code: preset?.code ?? input.idLeague,
+    slug: buildCompetitionSlug(name, input.idLeague),
+    name,
+    shortName: preset?.shortName ?? name,
+    country: preset?.country ?? inferCountry(input),
     emblemUrl: input.strLeagueBadge ?? undefined,
-    type: inferCompetitionType(input.strLeague),
+    type: inferCompetitionType(name),
     seasonLabel: formatSeasonLabel(input.strSeason),
     currentRound: input.intRound ? `Ronda ${input.intRound}` : undefined,
   } satisfies Competition;

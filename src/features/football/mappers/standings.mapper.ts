@@ -55,7 +55,7 @@ export function mapApiStandingsToDomain(
           country: competition.country,
           crestUrl: row.strBadge ?? undefined,
           standingSummary: {
-            competitionCode: competition.code,
+            competitionCode: competition.id,
             position: toNumber(row.intRank),
             points: toNumber(row.intPoints),
           },

@@ -5,10 +5,10 @@ import type { HomeFeedTab } from "@/features/football/types/domain";
 interface UiStore {
   activeHomeTab: HomeFeedTab;
   setActiveHomeTab: (tab: HomeFeedTab) => void;
-  selectedCompetitionCodes: string[];
-  toggleCompetitionCode: (competitionCode: string) => void;
-  clearCompetitionCodes: () => void;
-  favoriteCompetitionCodes: string[];
+  selectedCompetitionIds: string[];
+  toggleCompetitionId: (competitionId: string) => void;
+  clearCompetitionIds: () => void;
+  favoriteCompetitionIds: string[];
   favoriteTeamIds: string[];
   isSearchSheetOpen: boolean;
   setSearchSheetOpen: (value: boolean) => void;
@@ -17,17 +17,17 @@ interface UiStore {
 export const useUiStore = create<UiStore>((set) => ({
   activeHomeTab: "live",
   setActiveHomeTab: (activeHomeTab) => set({ activeHomeTab }),
-  selectedCompetitionCodes: [],
-  toggleCompetitionCode: (competitionCode) =>
+  selectedCompetitionIds: [],
+  toggleCompetitionId: (competitionId) =>
     set((state) => ({
-      selectedCompetitionCodes: state.selectedCompetitionCodes.includes(
-        competitionCode,
+      selectedCompetitionIds: state.selectedCompetitionIds.includes(
+        competitionId,
       )
-        ? state.selectedCompetitionCodes.filter((code) => code !== competitionCode)
-        : [...state.selectedCompetitionCodes, competitionCode],
+        ? state.selectedCompetitionIds.filter((id) => id !== competitionId)
+        : [...state.selectedCompetitionIds, competitionId],
     })),
-  clearCompetitionCodes: () => set({ selectedCompetitionCodes: [] }),
-  favoriteCompetitionCodes: ["PL", "PD", "CL"],
+  clearCompetitionIds: () => set({ selectedCompetitionIds: [] }),
+  favoriteCompetitionIds: ["4344", "4328", "4480"],
   favoriteTeamIds: ["57", "81", "108"],
   isSearchSheetOpen: false,
   setSearchSheetOpen: (isSearchSheetOpen) => set({ isSearchSheetOpen }),

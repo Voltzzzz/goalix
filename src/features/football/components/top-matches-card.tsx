@@ -77,6 +77,10 @@ function EditorialMatchRow({
 }
 
 export function TopMatchesCard({ matches }: { matches: Match[] }) {
+  if (!matches.length) {
+    return null;
+  }
+
   return (
     <section className="rounded-[24px] border border-white/6 bg-[#0B1623] px-5 py-5 shadow-[0_16px_30px_rgba(0,0,0,0.16)]">
       <div className="flex items-end justify-between gap-3 border-b border-white/6 pb-4">

@@ -1,5 +1,13 @@
 import { buildUrl, getJson } from "@/lib/api/http-client";
 import { env } from "@/lib/config/env";
+import {
+  goalixCompetitionIds,
+  goalixCompetitionPresets,
+  goalixCompetitionCountries,
+  isGoalixCompetitionId,
+  mapGoalixCompetitionPresetToDomain,
+  sortByGoalixCompetitionOrder,
+} from "@/features/football/config/thesportsdb-competitions";
 import { mapApiCompetitionToDomain } from "@/features/football/mappers/competition.mapper";
 import {
   mapApiEventStatsToDomain,
@@ -38,7 +46,6 @@ import { sortMatches } from "@/features/football/utils/match-status";
 import { extractSlugIdentifier } from "@/features/football/utils/slug";
 
 const SOCCER_SPORT = "Soccer";
-const POPULAR_SEARCH_COUNTRIES = ["England", "Spain", "Italy", "Germany", "France", "Portugal"];
 
 function shiftDate(dateKey: string, amount: number) {
   const date = new Date(`${dateKey}T00:00:00`);
@@ -78,6 +85,52 @@ function uniqueMatches(matches: Match[]) {
     (match, index, collection) =>
       collection.findIndex((candidate) => candidate.id === match.id) === index,
   );
+}
+
+function getCompetitionOrderIndex(competitionId: string) {
+  const index = goalixCompetitionIds.indexOf(competitionId);
+  return index === -1 ? Number.MAX_SAFE_INTEGER : index;
+}
+
+function filterConfiguredCompetitionMatches(matches: Match[]) {
+  return matches.filter((match) => isGoalixCompetitionId(match.competition.id));
+}
+
+function getHighlightStatusRank(match: Match) {
+  if (match.isLive) {
+    return 0;
+  }
+
+  if (match.status === "NS") {
+    return 1;
+  }
+
+  if (match.status === "FT") {
+    return 2;
+  }
+
+  return 3;
+}
+
+function sortHighlightMatches(matches: Match[]) {
+  return uniqueMatches(matches).sort((left, right) => {
+    const leftStatusRank = getHighlightStatusRank(left);
+    const rightStatusRank = getHighlightStatusRank(right);
+
+    if (leftStatusRank !== rightStatusRank) {
+      return leftStatusRank - rightStatusRank;
+    }
+
+    const competitionDelta =
+      getCompetitionOrderIndex(left.competition.id) -
+      getCompetitionOrderIndex(right.competition.id);
+
+    if (competitionDelta !== 0) {
+      return competitionDelta;
+    }
+
+    return new Date(left.startTime).getTime() - new Date(right.startTime).getTime();
+  });
 }
 
 function sortRecentMatches(matches: Match[]) {
@@ -233,76 +286,164 @@ export class TheSportsDbProvider implements FootballProvider {
     return response.countries ?? [];
   }
 
+  private async buildHomepageFeaturedMatches(
+    competitions: Competition[],
+    todayMatches: Match[],
+    tomorrowMatches: Match[],
+  ) {
+    const todayHighlights = sortHighlightMatches(todayMatches);
+
+    if (todayHighlights.length >= 4) {
+      return todayHighlights.slice(0, 4);
+    }
+
+    const supplementalLeagueIds = competitions
+      .map((competition) => competition.id)
+      .filter(
+        (competitionId) =>
+          !todayHighlights.some((match) => match.competition.id === competitionId),
+      )
+      .slice(0, 4);
+
+    const supplementalMatches = (
+      await Promise.all(
+        supplementalLeagueIds.map(async (competitionId) => {
+          try {
+            return await this.getCompetitionNextLeagueMatches(competitionId);
+          } catch {
+            return [];
+          }
+        }),
+      )
+    ).flat();
+
+    return sortHighlightMatches([
+      ...todayHighlights,
+      ...supplementalMatches.map((event) =>
+        mapApiMatchToDomain(event, { forceStatus: "NS" }),
+      ),
+      ...tomorrowMatches,
+    ]).slice(0, 4);
+  }
+
+  private async getPriorityStandingsPreview(
+    competitions: Competition[],
+    candidateMatches: Match[],
+  ) {
+    const candidateIds = Array.from(
+      new Set([
+        ...sortByGoalixCompetitionOrder(candidateMatches, (match) => match.competition.id).map(
+          (match) => match.competition.id,
+        ),
+        ...competitions.map((competition) => competition.id),
+      ]),
+    ).filter((competitionId) => {
+      const competition = competitions.find((item) => item.id === competitionId);
+      return competition?.type === "league";
+    });
+
+    for (const competitionId of candidateIds) {
+      try {
+        const tables = await this.getCompetitionStandings(competitionId);
+        const table = tables.at(0) ?? null;
+
+        if (table?.rows.length) {
+          return table;
+        }
+      } catch {
+        continue;
+      }
+    }
+
+    return null;
+  }
+
   async getHomeFeed(date: string): Promise<HomePageData> {
     const dateKey = normalizeDateKey(date);
     const tomorrowKey = shiftDate(dateKey, 1);
 
-    const [todayMatches, tomorrowMatches, popularCompetitions, featuredMatches] =
-      await Promise.all([
-        this.getMatches({ bucket: "today", date: dateKey }),
-        this.getMatches({ bucket: "tomorrow", date: dateKey }),
-        this.getPopularCompetitions(),
-        this.getFeaturedMatches(dateKey),
-      ]);
+    const [todayMatchesRaw, tomorrowMatchesRaw, popularCompetitions] = await Promise.all([
+      this.getMatches({ bucket: "today", date: dateKey }),
+      this.getMatches({ bucket: "tomorrow", date: dateKey }),
+      this.getPopularCompetitions(),
+    ]);
 
+    const todayMatches = sortByGoalixCompetitionOrder(
+      filterConfiguredCompetitionMatches(todayMatchesRaw),
+      (match) => match.competition.id,
+    );
+    const tomorrowMatches = sortByGoalixCompetitionOrder(
+      filterConfiguredCompetitionMatches(tomorrowMatchesRaw),
+      (match) => match.competition.id,
+    );
     const liveMatches = todayMatches.filter((match) => match.isLive);
-    const standingsPreview = popularCompetitions.length
-      ? (await this.getCompetitionStandings(popularCompetitions[0].id)).at(0) ?? null
-      : null;
+    const finalTomorrowMatches =
+      tomorrowMatches.length > 0
+        ? tomorrowMatches
+        : sortByGoalixCompetitionOrder(
+            filterConfiguredCompetitionMatches(
+              await this.getMatches({ date: tomorrowKey }),
+            ),
+            (match) => match.competition.id,
+          );
+    const featuredMatches = await this.buildHomepageFeaturedMatches(
+      popularCompetitions,
+      todayMatches,
+      finalTomorrowMatches,
+    );
 
     return {
       featuredMatches,
       liveMatches,
       todayMatches,
-      tomorrowMatches:
-        tomorrowMatches.length > 0
-          ? tomorrowMatches
-          : await this.getMatches({ date: tomorrowKey }),
+      tomorrowMatches: finalTomorrowMatches,
       popularCompetitions,
-      standingsPreview,
+      standingsPreview: await this.getPriorityStandingsPreview(popularCompetitions, [
+        ...todayMatches,
+        ...finalTomorrowMatches,
+      ]),
       dataSource: "thesportsdb",
     } satisfies HomePageData;
   }
 
   async getFeaturedMatches(date?: string): Promise<Match[]> {
     const dateKey = normalizeDateKey(date);
-    const [todayMatches, popularCompetitions] = await Promise.all([
+    const [todayMatchesRaw, tomorrowMatchesRaw, popularCompetitions] = await Promise.all([
       this.getMatches({ date: dateKey }),
+      this.getMatches({ bucket: "tomorrow", date: dateKey }),
       this.getPopularCompetitions(),
     ]);
-
-    const liveMatches = todayMatches.filter((match) => match.isLive);
-    if (liveMatches.length >= 2) {
-      return liveMatches.slice(0, 3);
-    }
-
-    const supplements = await Promise.all(
-      popularCompetitions.slice(0, 3).map((competition) =>
-        this.getCompetitionNextLeagueMatches(competition.id),
-      ),
+    const todayMatches = sortByGoalixCompetitionOrder(
+      filterConfiguredCompetitionMatches(todayMatchesRaw),
+      (match) => match.competition.id,
+    );
+    const tomorrowMatches = sortByGoalixCompetitionOrder(
+      filterConfiguredCompetitionMatches(tomorrowMatchesRaw),
+      (match) => match.competition.id,
     );
 
-    return uniqueMatches([
-      ...todayMatches,
-      ...supplements.flat().map((event) =>
-        mapApiMatchToDomain(event, { forceStatus: "NS" }),
-      ),
-    ])
-      .slice(0, 4)
-      .sort((left, right) => Number(right.isLive) - Number(left.isLive));
+    return this.buildHomepageFeaturedMatches(
+      popularCompetitions,
+      todayMatches,
+      tomorrowMatches,
+    );
   }
 
   async getPopularCompetitions(): Promise<Competition[]> {
     const competitions = await Promise.all(
-      env.theSportsDbPopularLeagueIds.map(async (leagueId) => {
-        const details = await this.getLeagueDetails(leagueId);
-        return details ? mapApiCompetitionToDomain(details) : null;
+      goalixCompetitionPresets.map(async (preset) => {
+        try {
+          const details = await this.getLeagueDetails(preset.id);
+          return details
+            ? mapApiCompetitionToDomain(details)
+            : mapGoalixCompetitionPresetToDomain(preset);
+        } catch {
+          return mapGoalixCompetitionPresetToDomain(preset);
+        }
       }),
     );
 
-    const filteredCompetitions = competitions.filter(Boolean) as Competition[];
-
-    return filteredCompetitions;
+    return sortByGoalixCompetitionOrder(competitions, (competition) => competition.id);
   }
 
   async getMatches(options?: {
@@ -571,7 +712,7 @@ export class TheSportsDbProvider implements FootballProvider {
       this.searchTeams(normalized),
       this.request<TheSportsDbAllLeaguesResponse>("all_leagues.php", undefined, 60 * 60),
       Promise.all(
-        POPULAR_SEARCH_COUNTRIES.filter((country) =>
+        goalixCompetitionCountries.filter((country) =>
           country.toLowerCase().includes(normalized.toLowerCase()),
         ).map((country) => this.getCountryLeagues(country)),
       ),

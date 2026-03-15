@@ -42,6 +42,7 @@ function filterMatches(bucket?: MatchFeedBucket, competition?: string, team?: st
 
       if (
         competition &&
+        match.competition.id !== competition &&
         match.competition.code.toLowerCase() !== competition.toLowerCase() &&
         match.competition.slug !== competition.toLowerCase()
       ) {
@@ -153,6 +154,7 @@ export class MockFootballProvider implements FootballProvider {
     return mockStandings.filter((table) => {
       const normalized = identifier.toLowerCase();
       return (
+        table.competition.id === identifier ||
         table.competition.code.toLowerCase() === normalized ||
         table.competition.slug === normalized
       );

@@ -17,25 +17,45 @@ import { MatchGroup } from "@/features/football/components/match-group";
 import { MiniStandingsCard } from "@/features/football/components/mini-standings-card";
 import { ScoresToolbar } from "@/features/football/components/scores-toolbar";
 import { TopMatchesCard } from "@/features/football/components/top-matches-card";
-import type { HomeFeedTab } from "@/features/football/types/domain";
+import type { HomeFeedTab, Match } from "@/features/football/types/domain";
 import { useUiStore } from "@/store/ui-store";
 
 const validViews: HomeFeedTab[] = ["live", "today", "tomorrow", "favorites"];
+
+function uniqueMatches(matches: Match[]) {
+  return matches.filter(
+    (match, index, collection) =>
+      collection.findIndex((candidate) => candidate.id === match.id) === index,
+  );
+}
+
+function selectPrimaryMatch(
+  matches: Match[],
+  groupedMatches: Array<{ matches: Match[] }>,
+  fallbackMatches: Match[],
+) {
+  return (
+    matches.find((match) => match.isLive) ??
+    groupedMatches[0]?.matches[0] ??
+    fallbackMatches[0] ??
+    null
+  );
+}
 
 export function HomePageView({ renderDate }: { renderDate: string }) {
   const homeDate = renderDate.slice(0, 10);
   const searchParams = useSearchParams();
   const activeHomeTab = useUiStore((state) => state.activeHomeTab);
   const setActiveHomeTab = useUiStore((state) => state.setActiveHomeTab);
-  const selectedCompetitionCodes = useUiStore(
-    (state) => state.selectedCompetitionCodes,
+  const selectedCompetitionIds = useUiStore(
+    (state) => state.selectedCompetitionIds,
   );
-  const toggleCompetitionCode = useUiStore(
-    (state) => state.toggleCompetitionCode,
+  const toggleCompetitionId = useUiStore(
+    (state) => state.toggleCompetitionId,
   );
-  const clearCompetitionCodes = useUiStore((state) => state.clearCompetitionCodes);
-  const favoriteCompetitionCodes = useUiStore(
-    (state) => state.favoriteCompetitionCodes,
+  const clearCompetitionIds = useUiStore((state) => state.clearCompetitionIds);
+  const favoriteCompetitionIds = useUiStore(
+    (state) => state.favoriteCompetitionIds,
   );
   const favoriteTeamIds = useUiStore((state) => state.favoriteTeamIds);
   const { data, isLoading, isError, refetch } = useHomeFeed(homeDate);
@@ -64,6 +84,27 @@ export function HomePageView({ renderDate }: { renderDate: string }) {
   }
 
   const home = data.data;
+  const configuredCompetitions = home.popularCompetitions;
+  const configuredCompetitionIds = configuredCompetitions.map(
+    (competition) => competition.id,
+  );
+  const hasAnyMatches =
+    home.liveMatches.length > 0 ||
+    home.todayMatches.length > 0 ||
+    home.tomorrowMatches.length > 0 ||
+    home.featuredMatches.length > 0;
+
+  if (!hasAnyMatches) {
+    return (
+      <PageContainer className="pt-8">
+        <EmptyState
+          title="Sem jogos disponíveis"
+          description="Não encontrámos partidas para a data selecionada nas competições configuradas."
+        />
+      </PageContainer>
+    );
+  }
+
   const tabMatches = {
     live: home.liveMatches,
     today: home.todayMatches,
@@ -71,40 +112,40 @@ export function HomePageView({ renderDate }: { renderDate: string }) {
     favorites: [...home.liveMatches, ...home.todayMatches, ...home.tomorrowMatches].filter(
       (match, index, allMatches) =>
         allMatches.findIndex((candidate) => candidate.id === match.id) === index &&
-        (favoriteCompetitionCodes.includes(match.competition.code) ||
+        (favoriteCompetitionIds.includes(match.competition.id) ||
           favoriteTeamIds.includes(match.homeTeam.id) ||
           favoriteTeamIds.includes(match.awayTeam.id)),
     ),
   };
 
-  const baseMatches = tabMatches[activeHomeTab];
-  const filteredMatches = selectedCompetitionCodes.length
+  const baseMatches = tabMatches[activeHomeTab].filter((match) =>
+    configuredCompetitionIds.includes(match.competition.id),
+  );
+  const filteredMatches = selectedCompetitionIds.length
     ? baseMatches.filter((match) =>
-        selectedCompetitionCodes.includes(match.competition.code),
+        selectedCompetitionIds.includes(match.competition.id),
       )
     : baseMatches;
-
-  const availableCompetitions = Array.from(
-    new Map(
-      (baseMatches.length ? baseMatches : home.todayMatches).map((match) => [
-        match.competition.code,
-        match.competition,
-      ]),
-    ).values(),
-  );
-
-  const groupedMatches = availableCompetitions
+  const baseGroupedMatches = configuredCompetitions
+    .map((competition) => ({
+      competition,
+      matches: baseMatches.filter(
+        (match) => match.competition.id === competition.id,
+      ),
+    }))
+    .filter((group) => group.matches.length > 0);
+  const groupedMatches = configuredCompetitions
     .map((competition) => ({
       competition,
       matches: filteredMatches.filter(
-        (match) => match.competition.code === competition.code,
+        (match) => match.competition.id === competition.id,
       ),
     }))
     .filter((group) => group.matches.length > 0);
 
-  const competitionSidebarItems = availableCompetitions.map((competition) => {
+  const competitionSidebarItems = configuredCompetitions.map((competition) => {
     const matchesForCompetition = baseMatches.filter(
-      (match) => match.competition.code === competition.code,
+      (match) => match.competition.id === competition.id,
     );
 
     return {
@@ -114,43 +155,50 @@ export function HomePageView({ renderDate }: { renderDate: string }) {
     };
   });
 
-  const heroMainMatch = home.liveMatches[0] ?? home.featuredMatches[0] ?? null;
-  const spotlightPool =
-    activeHomeTab === "live"
-      ? home.liveMatches.filter((match) => match.id !== heroMainMatch?.id)
-      : home.featuredMatches.filter((match) => match.id !== heroMainMatch?.id);
-  const spotlightMatches =
-    spotlightPool.slice(0, 2).length > 0
-      ? spotlightPool.slice(0, 2)
-      : home.featuredMatches.slice(0, 2);
-  const heroQuickMatches = [
-    ...home.liveMatches.filter((match) => match.id !== heroMainMatch?.id),
-    ...home.featuredMatches.filter((match) => match.id !== heroMainMatch?.id),
-  ].filter(
-    (match, index, allMatches) =>
-      allMatches.findIndex((candidate) => candidate.id === match.id) === index,
+  const featuredSourceMatches = uniqueMatches([
+    ...baseMatches.filter((match) => match.isLive),
+    ...baseMatches,
+    ...home.featuredMatches,
+  ]);
+  const heroMainMatch = selectPrimaryMatch(
+    featuredSourceMatches,
+    baseGroupedMatches,
+    home.featuredMatches,
   );
+  const spotlightMatches = uniqueMatches([
+    ...featuredSourceMatches.filter((match) => match.id !== heroMainMatch?.id),
+    ...home.featuredMatches.filter((match) => match.id !== heroMainMatch?.id),
+  ]).slice(0, 2);
+  const sidebarFeaturedMatches = uniqueMatches([
+    ...featuredSourceMatches.filter((match) => match.id !== heroMainMatch?.id),
+    ...home.todayMatches.filter((match) => match.id !== heroMainMatch?.id),
+    ...home.tomorrowMatches.filter((match) => match.id !== heroMainMatch?.id),
+  ]).slice(0, 4);
   const liveVisibleCount = filteredMatches.filter((match) => match.isLive).length;
-  const scheduledVisibleCount = filteredMatches.filter((match) => match.status === "NS").length;
-  const completedVisibleCount = filteredMatches.filter((match) => match.status === "FT").length;
+  const scheduledVisibleCount = filteredMatches.filter(
+    (match) => match.status === "NS",
+  ).length;
+  const completedVisibleCount = filteredMatches.filter(
+    (match) => match.status === "FT",
+  ).length;
 
   return (
     <PageContainer className="space-y-6 pt-5 sm:space-y-7 sm:pt-6">
       <HomeFeaturedSpotlight
         mainMatch={heroMainMatch}
-        quickMatches={heroQuickMatches}
+        quickMatches={sidebarFeaturedMatches}
         liveCount={home.liveMatches.length}
         todayCount={home.todayMatches.length}
-        competitionsCount={availableCompetitions.length}
+        competitionsCount={configuredCompetitions.length}
       />
 
       <ScoresToolbar
         activeTab={activeHomeTab}
         onTabChange={setActiveHomeTab}
-        competitions={availableCompetitions}
-        selectedCompetitionCodes={selectedCompetitionCodes}
-        onToggleCompetition={toggleCompetitionCode}
-        onClearCompetitions={clearCompetitionCodes}
+        competitions={configuredCompetitions}
+        selectedCompetitionIds={selectedCompetitionIds}
+        onToggleCompetition={toggleCompetitionId}
+        onClearCompetitions={clearCompetitionIds}
         matchesCount={filteredMatches.length}
         liveCount={home.liveMatches.length}
         todayCount={home.todayMatches.length}
@@ -160,9 +208,9 @@ export function HomePageView({ renderDate }: { renderDate: string }) {
       <div className="grid gap-6 xl:grid-cols-[248px_minmax(0,1.78fr)_304px] 2xl:grid-cols-[262px_minmax(0,1.82fr)_316px]">
         <CompetitionSidebar
           items={competitionSidebarItems}
-          selectedCompetitionCodes={selectedCompetitionCodes}
-          onToggleCompetition={toggleCompetitionCode}
-          onClearCompetitions={clearCompetitionCodes}
+          selectedCompetitionIds={selectedCompetitionIds}
+          onToggleCompetition={toggleCompetitionId}
+          onClearCompetitions={clearCompetitionIds}
         />
 
         <section className="space-y-6">
@@ -220,7 +268,7 @@ export function HomePageView({ renderDate }: { renderDate: string }) {
         </section>
 
         <aside className="space-y-5">
-          <TopMatchesCard matches={home.featuredMatches.slice(0, 4)} />
+          <TopMatchesCard matches={sidebarFeaturedMatches} />
           <MiniStandingsCard table={home.standingsPreview} />
 
           <div className="rounded-[24px] border border-white/6 bg-[#0B1623] p-5 shadow-[0_14px_28px_rgba(0,0,0,0.14)]">

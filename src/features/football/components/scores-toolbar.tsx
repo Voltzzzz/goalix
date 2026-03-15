@@ -18,7 +18,7 @@ export function ScoresToolbar({
   activeTab,
   onTabChange,
   competitions,
-  selectedCompetitionCodes,
+  selectedCompetitionIds,
   onToggleCompetition,
   onClearCompetitions,
   matchesCount,
@@ -29,8 +29,8 @@ export function ScoresToolbar({
   activeTab: HomeFeedTab;
   onTabChange: (tab: HomeFeedTab) => void;
   competitions: Competition[];
-  selectedCompetitionCodes: string[];
-  onToggleCompetition: (competitionCode: string) => void;
+  selectedCompetitionIds: string[];
+  onToggleCompetition: (competitionId: string) => void;
   onClearCompetitions: () => void;
   matchesCount: number;
   liveCount: number;
@@ -87,7 +87,7 @@ export function ScoresToolbar({
               onClick={onClearCompetitions}
               className={cn(
                 "border-b pb-2 text-[11px] font-semibold uppercase tracking-[0.18em] whitespace-nowrap transition-all",
-                selectedCompetitionCodes.length === 0
+                selectedCompetitionIds.length === 0
                   ? "border-[var(--brand-green)] text-white"
                   : "border-transparent text-[#8EA0B5] hover:text-white",
               )}
@@ -95,13 +95,13 @@ export function ScoresToolbar({
               Todas
             </button>
             {competitions.map((competition) => {
-              const selected = selectedCompetitionCodes.includes(competition.code);
+              const selected = selectedCompetitionIds.includes(competition.id);
 
               return (
                 <button
                   key={competition.id}
                   type="button"
-                  onClick={() => onToggleCompetition(competition.code)}
+                  onClick={() => onToggleCompetition(competition.id)}
                   className={cn(
                     "border-b pb-2 text-[11px] font-semibold uppercase tracking-[0.18em] whitespace-nowrap transition-all",
                     selected

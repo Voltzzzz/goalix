@@ -12,7 +12,12 @@ import type {
   TeamForm,
 } from "@/features/football/types/domain";
 import {
-  buildCompetitionSlug,
+  getGoalixCompetitionPreset,
+  goalixCompetitionPresets,
+  mapGoalixCompetitionPresetToDomain,
+  sortByGoalixCompetitionOrder,
+} from "@/features/football/config/thesportsdb-competitions";
+import {
   buildTeamSlug,
 } from "@/features/football/utils/slug";
 
@@ -38,21 +43,19 @@ function buildForm(results: TeamForm["results"], streakLabel: string): TeamForm 
 }
 
 function buildCompetition(
-  code: Competition["code"],
-  name: string,
-  country: string,
-  type: Competition["type"],
+  presetId: string,
   currentRound: string,
+  seasonLabel = "2025/26",
 ) {
+  const preset = getGoalixCompetitionPreset(presetId);
+
+  if (!preset) {
+    throw new Error(`Competition preset not found for ${presetId}`);
+  }
+
   return {
-    id: code,
-    code,
-    slug: buildCompetitionSlug(name, code),
-    name,
-    shortName: name,
-    country,
-    type,
-    seasonLabel: "2025/26",
+    ...mapGoalixCompetitionPresetToDomain(preset),
+    seasonLabel,
     currentRound,
   } satisfies Competition;
 }
@@ -83,18 +86,14 @@ function buildTeam(input: {
 }
 
 const competitions = {
-  PL: buildCompetition("PL", "Premier League", "Inglaterra", "league", "Jornada 28"),
-  PD: buildCompetition("PD", "La Liga", "Espanha", "league", "Jornada 29"),
-  SA: buildCompetition("SA", "Serie A", "Itália", "league", "Jornada 29"),
-  CL: buildCompetition(
-    "CL",
-    "Champions League",
-    "Europa",
-    "cup",
-    "Oitavos de final",
-  ),
-  BL1: buildCompetition("BL1", "Bundesliga", "Alemanha", "league", "Jornada 26"),
-  FL1: buildCompetition("FL1", "Ligue 1", "França", "league", "Jornada 27"),
+  PL: buildCompetition("4328", "Jornada 28"),
+  PD: buildCompetition("4335", "Jornada 29"),
+  SA: buildCompetition("4332", "Jornada 29"),
+  CL: buildCompetition("4480", "Oitavos de final"),
+  BL1: buildCompetition("4331", "Jornada 26"),
+  FL1: buildCompetition("4334", "Jornada 27"),
+  LP: buildCompetition("4344", "Jornada 26"),
+  EL: buildCompetition("4481", "Oitavos de final"),
 };
 
 const teams = {
@@ -107,7 +106,7 @@ const teams = {
     stadium: "Emirates Stadium",
     coach: "Mikel Arteta",
     form: buildForm(["W", "W", "D", "W", "W"], "Invicta há 5"),
-    standingSummary: { competitionCode: "PL", position: 1, points: 65 },
+    standingSummary: { competitionCode: "4328", position: 1, points: 65 },
   }),
   liverpool: buildTeam({
     id: "64",
@@ -118,7 +117,7 @@ const teams = {
     stadium: "Anfield",
     coach: "Arne Slot",
     form: buildForm(["W", "D", "W", "L", "W"], "4 vitórias em 5"),
-    standingSummary: { competitionCode: "PL", position: 2, points: 62 },
+    standingSummary: { competitionCode: "4328", position: 2, points: 62 },
   }),
   city: buildTeam({
     id: "65",
@@ -129,7 +128,7 @@ const teams = {
     stadium: "Etihad Stadium",
     coach: "Pep Guardiola",
     form: buildForm(["W", "W", "W", "D", "W"], "Ataque em alta"),
-    standingSummary: { competitionCode: "PL", position: 3, points: 60 },
+    standingSummary: { competitionCode: "4328", position: 3, points: 60 },
   }),
   chelsea: buildTeam({
     id: "61",
@@ -140,7 +139,7 @@ const teams = {
     stadium: "Stamford Bridge",
     coach: "Enzo Maresca",
     form: buildForm(["D", "W", "L", "W", "D"], "Oscilante"),
-    standingSummary: { competitionCode: "PL", position: 5, points: 51 },
+    standingSummary: { competitionCode: "4328", position: 5, points: 51 },
   }),
   barcelona: buildTeam({
     id: "81",
@@ -151,7 +150,7 @@ const teams = {
     stadium: "Estadi Olimpic",
     coach: "Hansi Flick",
     form: buildForm(["W", "W", "W", "W", "D"], "Melhor forma em Espanha"),
-    standingSummary: { competitionCode: "PD", position: 1, points: 67 },
+    standingSummary: { competitionCode: "4335", position: 1, points: 67 },
   }),
   sociedad: buildTeam({
     id: "92",
@@ -162,7 +161,7 @@ const teams = {
     stadium: "Reale Arena",
     coach: "Imanol Alguacil",
     form: buildForm(["L", "W", "D", "W", "L"], "Procura consistência"),
-    standingSummary: { competitionCode: "PD", position: 6, points: 46 },
+    standingSummary: { competitionCode: "4335", position: 6, points: 46 },
   }),
   realMadrid: buildTeam({
     id: "86",
@@ -173,7 +172,7 @@ const teams = {
     stadium: "Santiago Bernabeu",
     coach: "Carlo Ancelotti",
     form: buildForm(["W", "W", "D", "W", "W"], "Pressão no topo"),
-    standingSummary: { competitionCode: "PD", position: 2, points: 65 },
+    standingSummary: { competitionCode: "4335", position: 2, points: 65 },
   }),
   inter: buildTeam({
     id: "108",
@@ -184,7 +183,7 @@ const teams = {
     stadium: "San Siro",
     coach: "Simone Inzaghi",
     form: buildForm(["W", "D", "W", "W", "W"], "Defesa sólida"),
-    standingSummary: { competitionCode: "SA", position: 1, points: 63 },
+    standingSummary: { competitionCode: "4332", position: 1, points: 63 },
   }),
   milan: buildTeam({
     id: "98",
@@ -195,7 +194,7 @@ const teams = {
     stadium: "San Siro",
     coach: "Paulo Fonseca",
     form: buildForm(["W", "L", "W", "D", "W"], "Sempre perigoso"),
-    standingSummary: { competitionCode: "SA", position: 3, points: 55 },
+    standingSummary: { competitionCode: "4332", position: 3, points: 55 },
   }),
   juventus: buildTeam({
     id: "109",
@@ -206,7 +205,7 @@ const teams = {
     stadium: "Allianz Stadium",
     coach: "Thiago Motta",
     form: buildForm(["D", "W", "D", "W", "L"], "A lutar pelo topo"),
-    standingSummary: { competitionCode: "SA", position: 2, points: 58 },
+    standingSummary: { competitionCode: "4332", position: 2, points: 58 },
   }),
   bayern: buildTeam({
     id: "5",
@@ -217,7 +216,7 @@ const teams = {
     stadium: "Allianz Arena",
     coach: "Vincent Kompany",
     form: buildForm(["W", "W", "W", "D", "W"], "Ritmo muito alto"),
-    standingSummary: { competitionCode: "BL1", position: 1, points: 61 },
+    standingSummary: { competitionCode: "4331", position: 1, points: 61 },
   }),
   leipzig: buildTeam({
     id: "721",
@@ -228,7 +227,7 @@ const teams = {
     stadium: "Red Bull Arena",
     coach: "Marco Rose",
     form: buildForm(["L", "W", "D", "W", "W"], "Bom momento ofensivo"),
-    standingSummary: { competitionCode: "BL1", position: 4, points: 48 },
+    standingSummary: { competitionCode: "4331", position: 4, points: 48 },
   }),
   psg: buildTeam({
     id: "524",
@@ -239,7 +238,7 @@ const teams = {
     stadium: "Parc des Princes",
     coach: "Luis Enrique",
     form: buildForm(["W", "W", "W", "W", "W"], "Domínio total"),
-    standingSummary: { competitionCode: "FL1", position: 1, points: 66 },
+    standingSummary: { competitionCode: "4334", position: 1, points: 66 },
   }),
   monaco: buildTeam({
     id: "548",
@@ -250,7 +249,7 @@ const teams = {
     stadium: "Stade Louis-II",
     coach: "Adi Hutter",
     form: buildForm(["W", "D", "L", "W", "W"], "Transições rápidas"),
-    standingSummary: { competitionCode: "FL1", position: 3, points: 52 },
+    standingSummary: { competitionCode: "4334", position: 3, points: 52 },
   }),
 };
 
@@ -508,7 +507,17 @@ export const mockStandings: StandingsTable[] = [
   },
 ];
 
-export const mockCompetitions: Competition[] = Object.values(competitions);
+const mockCompetitionOverrides = new Map(
+  Object.values(competitions).map((competition) => [competition.id, competition]),
+);
+
+export const mockCompetitions: Competition[] = sortByGoalixCompetitionOrder(
+  goalixCompetitionPresets.map(
+    (preset) =>
+      mockCompetitionOverrides.get(preset.id) ?? mapGoalixCompetitionPresetToDomain(preset),
+  ),
+  (competition) => competition.id,
+);
 export const mockTeams: Team[] = Object.values(teams);
 
 export function getMockMatch(matchId: string) {
@@ -520,6 +529,7 @@ export function getMockCompetition(identifier: string) {
   return (
     mockCompetitions.find(
       (competition) =>
+        competition.id === identifier ||
         competition.code.toLowerCase() === normalized ||
         competition.slug === normalized,
     ) ?? null
@@ -592,26 +602,37 @@ export function getMockSearchResults(query: string) {
 }
 
 export function getMockHomePageData() {
-  const liveMatches = mockMatches.filter((match) => match.isLive);
-  const todayMatches = mockMatches.filter((match) => {
-    const matchDate = new Date(match.startTime);
-    const today = startOfToday();
-    return matchDate >= today && matchDate < new Date(today.getTime() + 86_400_000);
-  });
-  const tomorrowMatches = mockMatches.filter((match) => {
-    const tomorrow = startOfToday();
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    const end = new Date(tomorrow.getTime() + 86_400_000);
-    const matchDate = new Date(match.startTime);
-    return matchDate >= tomorrow && matchDate < end;
-  });
+  const liveMatches = sortByGoalixCompetitionOrder(
+    mockMatches.filter((match) => match.isLive),
+    (match) => match.competition.id,
+  );
+  const todayMatches = sortByGoalixCompetitionOrder(
+    mockMatches.filter((match) => {
+      const matchDate = new Date(match.startTime);
+      const today = startOfToday();
+      return matchDate >= today && matchDate < new Date(today.getTime() + 86_400_000);
+    }),
+    (match) => match.competition.id,
+  );
+  const tomorrowMatches = sortByGoalixCompetitionOrder(
+    mockMatches.filter((match) => {
+      const tomorrow = startOfToday();
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      const end = new Date(tomorrow.getTime() + 86_400_000);
+      const matchDate = new Date(match.startTime);
+      return matchDate >= tomorrow && matchDate < end;
+    }),
+    (match) => match.competition.id,
+  );
 
   return {
-    featuredMatches: [mockMatches[0], mockMatches[1], mockMatches[6]],
+    featuredMatches: [liveMatches[0], liveMatches[1], tomorrowMatches[0] ?? todayMatches[0]].filter(
+      Boolean,
+    ),
     liveMatches,
     todayMatches,
     tomorrowMatches,
-    popularCompetitions: mockCompetitions.slice(0, 5),
+    popularCompetitions: mockCompetitions,
     standingsPreview: mockStandings[0],
     dataSource: "mock",
   } satisfies HomePageData;
